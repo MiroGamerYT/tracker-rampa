@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#b3121f">
+<title>Tracker Rampa · Mecánica Clásica</title>
+<style>
+:root{--r:#b3121f;--r2:#8e0d18;--bg:#f3f4f6;--card:#fff;--tx:#1f2937;--mu:#6b7280;--ok:#0f7a3d}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--tx);font-size:15px}
+header{background:var(--r);color:#fff;padding:12px 14px;font-weight:700;font-size:17px;display:flex;justify-content:space-between;align-items:center}
+header small{font-weight:400;opacity:.85;font-size:12px}
+nav{display:flex;background:#fff;border-bottom:1px solid #e5e7eb;position:sticky;top:0;z-index:5}
+nav button{flex:1;border:0;background:none;padding:12px 4px;font-size:14px;font-weight:600;color:var(--mu);border-bottom:3px solid transparent}
+nav button.on{color:var(--r);border-color:var(--r)}
+section{display:none;padding:10px}
+section.on{display:block}
+.card{background:var(--card);border-radius:12px;padding:12px;margin-bottom:10px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{border:0;border-radius:10px;padding:10px 12px;font-size:14px;font-weight:600;background:#e5e7eb;color:var(--tx);cursor:pointer;display:inline-flex;align-items:center;gap:6px;justify-content:center}
+.btn.p{background:var(--r);color:#fff}
+.btn.on{background:var(--r2);color:#fff;box-shadow:inset 0 0 0 2px #fff}
+.btn:disabled{opacity:.45}
+.grow{flex:1}
+#stage{position:relative;overflow:auto;background:#111;border-radius:10px;max-height:62vh;min-height:180px;display:flex}
+#stage.empty{align-items:center;justify-content:center;color:#9ca3af;font-size:14px;padding:30px;text-align:center}
+#cv{display:block;margin:auto;touch-action:pan-x pan-y}
+#cv.aim{touch-action:none}
+#loupe{position:fixed;width:140px;height:140px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 10px rgba(0,0,0,.5);pointer-events:none;display:none;z-index:20;background:#000}
+input[type=range]{width:100%}
+input[type=number],select{padding:8px;border:1px solid #d1d5db;border-radius:8px;font-size:15px;background:#fff;width:100%}
+label.f{display:block;font-size:12px;color:var(--mu);margin-bottom:3px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+#msg{font-size:13px;color:var(--mu);margin-top:8px;min-height:18px}
+#msg b{color:var(--r)}
+.kpi{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.kpi div{background:#f9fafb;border-radius:10px;padding:8px 10px}
+.kpi span{display:block;font-size:11px;color:var(--mu)}
+.kpi b{font-size:18px}
+.kpi .big{grid-column:1/3;background:#fef2f2}
+.kpi .big b{color:var(--r);font-size:24px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:6px 5px;border-bottom:1px solid #eee;text-align:right}
+th{color:var(--mu);font-weight:600;font-size:12px}
+th:first-child,td:first-child{text-align:left}
+.tw{max-height:260px;overflow:auto}
+h3{margin:0 0 8px;font-size:15px}
+.note{font-size:12px;color:var(--mu);line-height:1.4}
+.tag{display:inline-block;font-size:11px;padding:2px 6px;border-radius:6px;background:#eef2ff;color:#3730a3}
+#graph{width:100%;height:220px;display:block}
+.x{color:var(--r);font-weight:700;border:0;background:none;font-size:16px}
+</style>
+</head>
+<body>
+<header><div>📈 Tracker Rampa<br><small>Mecánica Clásica · UTP · Grupo 4</small></div><div id="hdrInfo" style="font-size:12px;text-align:right"></div></header>
+<nav>
+  <button data-t="tVideo" class="on">🎬 Video</button>
+  <button data-t="tDatos">📊 Análisis</button>
+  <button data-t="tEns">🧪 Ensayos</button>
+  <button data-t="tAyuda">❔ Guía</button>
+</nav>
+
+<!-- ============ VIDEO ============ -->
+<section id="tVideo" class="on">
+  <div class="card">
+    <div class="row">
+      <label class="btn p grow">📂 Abrir video<input type="file" id="fileIn" accept="video/*" hidden></label>
+      <label class="btn grow">🎥 Grabar<input type="file" id="camIn" accept="video/*" capture="environment" hidden></label>
+    </div>
+  </div>
+
+  <div id="stage" class="empty">Abre o graba un video del ensayo.<br>Graba de costado, con el celular fijo y la rampa completa en cuadro.</div>
+  <video id="vid" playsinline muted preload="auto" style="display:none"></video>
+
+  <div class="card" style="margin-top:10px">
+    <input type="range" id="seek" min="0" max="1000" value="0" step="1" disabled>
+    <div class="row" style="justify-content:space-between;font-size:13px;color:var(--mu)">
+      <span id="tLbl">t = 0.000 s</span><span id="fLbl">cuadro 0</span>
+    </div>
+    <div class="row" style="margin-top:6px">
+      <button class="btn grow" id="bBack5">⏪ 5</button>
+      <button class="btn grow" id="bBack">◀ 1</button>
+      <button class="btn grow" id="bFwd">1 ▶</button>
+      <button class="btn grow" id="bFwd5">5 ⏩</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <button class="btn grow" id="bCal">📏 Calibrar</button>
+      <button class="btn grow" id="bMark">✚ Marcar</button>
+      <button class="btn" id="bUndo">↶</button>
+      <button class="btn" id="bZoomOut">−</button>
+      <button class="btn" id="bZoomIn">＋</button>
+    </div>
+    <div id="msg">Primero abre un video.</div>
+  </div>
+
+  <div class="card">
+    <div class="g3">
+      <div><label class="f">FPS del video</label><input type="number" id="fps" value="30" min="1" step="1"></div>
+      <div><label class="f">Avanzar tras marcar</label><select id="stepN"><option value="1">1 cuadro</option><option value="2" selected>2 cuadros</option><option value="3">3 cuadros</option><option value="5">5 cuadros</option></select></div>
+      <div><label class="f">Calibración (cm)</label><input type="number" id="calLen" value="30" step="0.1"></div>
+    </div>
+    <p class="note" style="margin:8px 0 0">Calibración: toca los dos extremos de la rampa (30 cm). Si el video está en cámara lenta, pon los FPS reales de grabación (ej. 120 o 240).</p>
+    <div class="row" style="margin-top:8px"><button class="btn grow" id="bClearPts">🗑 Borrar marcas</button><button class="btn p grow" id="bGoAn">Ver análisis →</button></div>
+  </div>
+</section>
+
+<!-- ============ ANÁLISIS ============ -->
+<section id="tDatos">
+  <div class="card">
+    <h3>Condiciones del ensayo</h3>
+    <div class="g2">
+      <div><label class="f">Cuerpo</label><select id="body"><option value="dado">Dado 5 g (deslizamiento)</option><option value="canica">Canica 8 g (rodadura)</option></select></div>
+      <div><label class="f">Superficie</label><select id="surf"><option>Lisa</option><option>Rugosa</option></select></div>
+      <div><label class="f">Altura h (cm)</label><select id="hSel"><option>12.7</option><option>15.0</option><option>21.2</option><option>23.0</option><option value="otra">Otra…</option></select></div>
+      <div><label class="f">Largo rampa L (cm)</label><input type="number" id="L" value="30" step="0.1"></div>
+      <div id="hOtraW" style="display:none"><label class="f">Altura (cm)</label><input type="number" id="hOtra" step="0.1"></div>
+      <div><label class="f">g (m/s²)</label><input type="number" id="g" value="9.81" step="0.01"></div>
+    </div>
+    <p class="note" style="margin:8px 0 0">θ = arcsen(h / L). <span id="thLbl"></span></p>
+  </div>
+
+  <div class="card">
+    <h3>Resultado del ensayo actual</h3>
+    <div class="kpi" id="kpi"></div>
+    <p class="note" id="formula" style="margin:8px 0 0"></p>
+  </div>
+
+  <div class="card">
+    <h3>Posición vs tiempo <span class="tag">ajuste s = s₀ + v₀t + ½at²</span></h3>
+    <canvas id="graph"></canvas>
+    <div class="row" style="margin-top:6px"><button class="btn grow" id="gS">s(t)</button><button class="btn grow" id="gV">v(t)</button></div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="margin-bottom:8px"><button class="btn p grow" id="bSave">💾 Guardar ensayo</button><button class="btn grow" id="bExpPts">⤴ Exportar puntos</button></div>
+    <div class="tw"><table id="ptTable"></table></div>
+  </div>
+</section>
+
+<!-- ============ ENSAYOS ============ -->
+<section id="tEns">
+  <div class="card">
+    <h3>Resumen por condición (promedios)</h3>
+    <div class="tw"><table id="sumTable"></table></div>
+  </div>
+  <div class="card">
+    <h3>Ensayos guardados</h3>
+    <div class="tw"><table id="ensTable"></table></div>
+    <div class="row" style="margin-top:8px">
+      <button class="btn p grow" id="bExpEns">⤴ Exportar a Excel (CSV)</button>
+      <button class="btn grow" id="bCopyEns">📋 Copiar</button>
+      <button class="btn" id="bDelAll">🗑</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ GUÍA ============ -->
+<section id="tAyuda">
+  <div class="card note" style="font-size:14px;color:var(--tx);line-height:1.5">
+    <h3>Cómo usarla</h3>
+    <ol style="padding-left:18px;margin:0">
+      <li><b>Graba</b> el ensayo de costado, con el celular quieto (trípode o apoyado), a la altura de la rampa y con toda la rampa en cuadro.</li>
+      <li><b>Abre el video</b> y en <i>FPS</i> pon los cuadros por segundo con que grabaste (normal 30; cámara lenta 120/240).</li>
+      <li><b>📏 Calibrar:</b> toca el inicio y el final de la rampa. Con la regla de 30 cm la app sabe cuántos píxeles son un metro.</li>
+      <li>Retrocede/avanza hasta el cuadro en que <b>sueltas</b> el cuerpo.</li>
+      <li><b>✚ Marcar:</b> toca el centro del dado/canica. Mantén el dedo y arrástralo: la lupa te ayuda a apuntar; al soltar se guarda el punto y el video avanza solo. Repite hasta que llegue abajo.</li>
+      <li>En <b>Análisis</b> elige cuerpo, superficie y altura. La app ajusta s = s₀ + v₀t + ½at² y calcula a y μk.</li>
+      <li><b>💾 Guarda</b> cada repetición (4 por ángulo y superficie). En <b>Ensayos</b> verás los promedios y puedes exportar a Excel.</li>
+    </ol>
+    <h3 style="margin-top:14px">Fórmulas</h3>
+    <p style="margin:0">Dado (desliza): a = g(sen θ − μk cos θ) ⇒ <b>μk = tan θ − a / (g cos θ)</b><br>
+    Canica (rueda sin deslizar, esfera maciza): <b>a<sub>teórica</sub> = (5/7) g sen θ</b><br>
+    Sin fricción: a = g sen θ</p>
+  </div>
+</section>
+
+<div id="dlg" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:30;align-items:center;justify-content:center;padding:20px"><div style="background:#fff;border-radius:14px;padding:16px;max-width:360px;width:100%"><div id="dlgT" style="white-space:pre-line;margin-bottom:14px;line-height:1.4"></div><div class="row" style="justify-content:flex-end"><button class="btn" id="dlgNo">Cancelar</button><button class="btn p" id="dlgOk">OK</button></div></div></div>
+<canvas id="loupe" width="140" height="140"></canvas>
+
+<script>
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+const vid=$('vid');
+let canvas, ctx, stage=$('stage');
+let W=0,H=0,zoom=1,mode=null,calPts=[],pts=[],videoLoaded=false,graphMode='s';
+let aiming=null,seekBusy=false,pendingSeek=null,videoName='';
+
+/* ---------- storage seguro ---------- */
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},
+ set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let trials=store.get('trk_trials',[]);
+['fps','stepN','calLen','body','surf','hSel','L','g'].forEach(id=>{const v=store.get('trk_'+id,null);if(v!==null)$(id).value=v;$(id).addEventListener('change',()=>{store.set('trk_'+id,$(id).value);refresh()})});
+$('hOtra').addEventListener('input',refresh);
+
+/* ---------- tabs ---------- */
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>showTab(b.dataset.t));
+function showTab(t){document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x.dataset.t===t));
+ document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===t));
+ if(t==='tDatos'){refresh();setTimeout(drawGraph,30)} if(t==='tEns')renderTrials();}
+
+/* ---------- carga de video ---------- */
+function loadFile(f){ if(!f)return; videoName=f.name||'video';
+ const url=URL.createObjectURL(f); vid.src=url; vid.load(); msg('Cargando video…');}
+$('fileIn').onchange=e=>loadFile(e.target.files[0]);
+$('camIn').onchange=e=>loadFile(e.target.files[0]);
+vid.addEventListener('loadedmetadata',()=>{
+ W=vid.videoWidth;H=vid.videoHeight; if(!W){msg('No se pudo leer el video.');return}
+ stage.classList.remove('empty'); stage.innerHTML='';
+ canvas=document.createElement('canvas'); canvas.id='cv'; stage.appendChild(canvas);
+ canvas.width=W;canvas.height=H;ctx=canvas.getContext('2d');
+ bindCanvas(); zoom=1; applyZoom();
+ calPts=[];pts=[];videoLoaded=true;
+ $('seek').disabled=false; $('seek').max=Math.max(1,Math.round(vid.duration*1000));
+ seekTo(0.001);
+ msg('Video listo ('+W+'×'+H+', '+vid.duration.toFixed(2)+' s). Ahora <b>📏 Calibrar</b>.');
+});
+vid.addEventListener('error',()=>msg('Este formato de video no se puede abrir aquí. Prueba con MP4.'));
+vid.addEventListener('seeked',()=>{seekBusy=false;draw();updLbl();
+ if(pendingSeek!==null){const t=pendingSeek;pendingSeek=null;seekTo(t)}});
+
+function fps(){return Math.max(1,parseFloat($('fps').value)||30)}
+function seekTo(t){ if(!videoLoaded)return; t=Math.max(0,Math.min(vid.duration-0.0005,t));
+ if(seekBusy){pendingSeek=t;return} seekBusy=true; vid.currentTime=t;}
+function frameIdx(){return Math.round(vid.currentTime*fps())}
+function stepFrames(n){const f=frameIdx()+n; seekTo((f+0.5)/fps()-0.25/fps()+0.0001);}
+$('bBack').onclick=()=>stepFrames(-1);$('bFwd').onclick=()=>stepFrames(1);
+$('bBack5').onclick=()=>stepFrames(-5);$('bFwd5').onclick=()=>stepFrames(5);
+$('seek').oninput=e=>seekTo(e.target.value/1000);
+function updLbl(){$('tLbl').textContent='t = '+vid.currentTime.toFixed(3)+' s';$('fLbl').textContent='cuadro '+frameIdx();
+ $('seek').value=Math.round(vid.currentTime*1000);}
+
+/* ---------- zoom ---------- */
+function applyZoom(){ if(!canvas)return; const sw=stage.clientWidth||320;
+ const maxH=window.innerHeight*0.62; let base=Math.min(sw/W,maxH/H); if(!isFinite(base)||base<=0)base=sw/W;
+ canvas.style.width=(W*base*zoom)+'px';canvas.style.height=(H*base*zoom)+'px';}
+$('bZoomIn').onclick=()=>{zoom=Math.min(5,zoom*1.5);applyZoom()};
+$('bZoomOut').onclick=()=>{zoom=Math.max(1,zoom/1.5);applyZoom()};
+window.addEventListener('resize',applyZoom);
+
+/* ---------- modos ---------- */
+function setMode(m){mode=(mode===m)?null:m; $('bCal').classList.toggle('on',mode==='cal');$('bMark').classList.toggle('on',mode==='mark');
+ if(canvas)canvas.classList.toggle('aim',!!mode);
+ if(mode==='cal'){calPts=[];draw();msg('Toca el <b>inicio</b> de la rampa (mantén y arrastra para afinar).')}
+ else if(mode==='mark'){ if(!calOK()){msg('⚠️ Aún no calibras. Puedes marcar, pero calibra antes de analizar.')} else msg('Toca el <b>centro del cuerpo</b>. Al soltar, el video avanza '+$('stepN').value+' cuadro(s).')}
+ else msg(pts.length?pts.length+' puntos marcados.':'Listo.');}
+$('bCal').onclick=()=>{if(videoLoaded)setMode('cal')};
+$('bMark').onclick=()=>{if(videoLoaded)setMode('mark')};
+$('bUndo').onclick=()=>{ if(mode==='cal'&&calPts.length){calPts.pop()} else if(pts.length){const p=pts.pop(); seekTo(p.t)} draw(); msg(pts.length+' puntos marcados.');};
+$('bClearPts').onclick=()=>{ if(!pts.length)return; ask('¿Borrar los '+pts.length+' puntos marcados?',()=>{pts=[];draw();refresh();msg('Marcas borradas.')})};
+$('bGoAn').onclick=()=>showTab('tDatos');
+function calOK(){return calPts.length===2}
+function pxPerM(){ if(!calOK())return null; const d=Math.hypot(calPts[1].x-calPts[0].x,calPts[1].y-calPts[0].y);
+ const L=(parseFloat($('calLen').value)||30)/100; return d/L;}
+
+/* ---------- toque con lupa ---------- */
+function bindCanvas(){
+ canvas.addEventListener('pointerdown',e=>{ if(!mode)return; e.preventDefault(); canvas.setPointerCapture(e.pointerId);
+   aiming={sx:e.clientX,sy:e.clientY,touch:e.pointerType!=='mouse'}; updAim(e);});
+ canvas.addEventListener('pointermove',e=>{ if(!aiming)return; e.preventDefault(); updAim(e);});
+ canvas.addEventListener('pointerup',e=>{ if(!aiming)return; e.preventDefault(); const p=aimPos(e); aiming=null; $('loupe').style.display='none'; commit(p);});
+ canvas.addEventListener('pointercancel',()=>{aiming=null;$('loupe').style.display='none';draw()});
+}
+function aimPos(e){ const r=canvas.getBoundingClientRect();
+ // en táctil el punto queda 60px por encima del dedo para que el dedo no tape
+ const off=aiming&&aiming.touch?60:0;
+ let x=(e.clientX-r.left)/r.width*W, y=(e.clientY-off-r.top)/r.height*H;
+ return {x:Math.max(0,Math.min(W,x)),y:Math.max(0,Math.min(H,y)),cx:e.clientX,cy:e.clientY-off};}
+function updAim(e){ const p=aimPos(e); draw(p);
+ const L=$('loupe'),lc=L.getContext('2d'); L.style.display='block';
+ let lx=p.cx-70, ly=p.cy-170; if(ly<5)ly=p.cy+40; lx=Math.max(5,Math.min(window.innerWidth-145,lx));
+ L.style.left=lx+'px';L.style.top=ly+'px';
+ const r=canvas.getBoundingClientRect(), scr=r.width/W, mag=3, src=140/(scr*mag);
+ lc.fillStyle='#000';lc.fillRect(0,0,140,140);
+ lc.drawImage(canvas,p.x-src/2,p.y-src/2,src,src,0,0,140,140);
+ lc.strokeStyle='#ff2d2d';lc.lineWidth=1.5;lc.beginPath();lc.moveTo(70,0);lc.lineTo(70,60);lc.moveTo(70,80);lc.lineTo(70,140);lc.moveTo(0,70);lc.lineTo(60,70);lc.moveTo(80,70);lc.lineTo(140,70);lc.stroke();}
+function commit(p){
+ if(mode==='cal'){ calPts.push({x:p.x,y:p.y}); if(calPts.length===1)msg('Ahora toca el <b>final</b> de la rampa.');
+   else{ mode=null;$('bCal').classList.remove('on');canvas.classList.remove('aim');
+     msg('✅ Calibrado: '+pxPerM().toFixed(0)+' px/m. Ve al cuadro donde sueltas el cuerpo y pulsa <b>✚ Marcar</b>.');} draw(); refresh(); return;}
+ if(mode==='mark'){ const t=vid.currentTime; const i=pts.findIndex(q=>Math.abs(q.t-t)<0.5/fps());
+   const np={t:t,f:frameIdx(),x:p.x,y:p.y}; if(i>=0)pts[i]=np; else{pts.push(np);pts.sort((a,b)=>a.t-b.t)}
+   draw(); refresh(); msg('Punto '+pts.length+' (t = '+t.toFixed(3)+' s). Sigue marcando.'); stepFrames(parseInt($('stepN').value)||1);}
+}
+
+/* ---------- dibujo ---------- */
+function draw(aim){ if(!ctx)return; ctx.drawImage(vid,0,0,W,H);
+ const s=Math.max(2,W/400);
+ if(calPts.length){ctx.strokeStyle='#22d3ee';ctx.fillStyle='#22d3ee';ctx.lineWidth=s*1.5;
+   ctx.beginPath();ctx.moveTo(calPts[0].x,calPts[0].y); if(calPts[1])ctx.lineTo(calPts[1].x,calPts[1].y);ctx.stroke();
+   calPts.forEach(p=>{ctx.beginPath();ctx.arc(p.x,p.y,s*3,0,7);ctx.fill()});
+   if(calOK()){ctx.font='bold '+(s*9)+'px sans-serif';ctx.fillText(($('calLen').value||30)+' cm',(calPts[0].x+calPts[1].x)/2+s*4,(calPts[0].y+calPts[1].y)/2-s*4)}}
+ if(pts.length){ctx.strokeStyle='rgba(255,45,45,.7)';ctx.lineWidth=s;ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke();
+   pts.forEach(p=>{const cur=Math.abs(p.t-vid.currentTime)<0.5/fps();ctx.fillStyle=cur?'#facc15':'#ff2d2d';ctx.beginPath();ctx.arc(p.x,p.y,s*(cur?3.5:2.5),0,7);ctx.fill()});}
+ if(aim){ctx.strokeStyle='#facc15';ctx.lineWidth=s;ctx.beginPath();ctx.arc(aim.x,aim.y,s*6,0,7);ctx.moveTo(aim.x-s*10,aim.y);ctx.lineTo(aim.x+s*10,aim.y);ctx.moveTo(aim.x,aim.y-s*10);ctx.lineTo(aim.x,aim.y+s*10);ctx.stroke();}
+}
+
+/* ---------- física ---------- */
+function data(){ const k=pxPerM(); if(!k||pts.length<2)return [];
+ const p0=pts[0],pl=pts[pts.length-1]; let ux=pl.x-p0.x,uy=pl.y-p0.y; const n=Math.hypot(ux,uy)||1; ux/=n;uy/=n;
+ return pts.map(p=>({t:p.t-p0.t,s:((p.x-p0.x)*ux+(p.y-p0.y)*uy)/k,f:p.f}));}
+function quadFit(d){ // s = c0 + c1 t + c2 t²
+ const n=d.length; if(n<3)return null; let S=[0,0,0,0,0],T=[0,0,0];
+ d.forEach(({t,s})=>{let tp=1;for(let i=0;i<5;i++){S[i]+=tp;if(i<3)T[i]+=s*tp;tp*=t}});
+ const A=[[S[0],S[1],S[2],T[0]],[S[1],S[2],S[3],T[1]],[S[2],S[3],S[4],T[2]]];
+ for(let i=0;i<3;i++){let m=i;for(let r=i+1;r<3;r++)if(Math.abs(A[r][i])>Math.abs(A[m][i]))m=r;[A[i],A[m]]=[A[m],A[i]];
+   if(Math.abs(A[i][i])<1e-15)return null; for(let r=0;r<3;r++)if(r!==i){const f=A[r][i]/A[i][i];for(let c=i;c<4;c++)A[r][c]-=f*A[i][c]}}
+ const c=[A[0][3]/A[0][0],A[1][3]/A[1][1],A[2][3]/A[2][2]];
+ const mean=T[0]/n; let ssr=0,sst=0; d.forEach(({t,s})=>{const y=c[0]+c[1]*t+c[2]*t*t;ssr+=(s-y)**2;sst+=(s-mean)**2});
+ return {s0:c[0],v0:c[1],a:2*c[2],r2:sst?1-ssr/sst:0};}
+function angle(){ const L=parseFloat($('L').value)||30; let h=$('hSel').value==='otra'?parseFloat($('hOtra').value):parseFloat($('hSel').value);
+ if(!h||h>=L)return null; return {h:h,L:L,th:Math.asin(h/L)};}
+function analyze(){ const d=data(),fit=quadFit(d),an=angle(),g=parseFloat($('g').value)||9.81,body=$('body').value;
+ const r={d,fit,an,g,body}; if(fit&&an){ const th=an.th;
+   r.mu=Math.tan(th)-fit.a/(g*Math.cos(th));
+   r.aIdeal=g*Math.sin(th); r.aRod=5/7*g*Math.sin(th);
+   r.aTeo=body==='canica'?r.aRod:r.aIdeal;
+   r.err=Math.abs(fit.a-r.aTeo)/r.aTeo*100;}
+ return r;}
+const fx=(v,n)=>(v===undefined||v===null||!isFinite(v))?'—':(Math.abs(v)<0.5*Math.pow(10,-n)?0:v).toFixed(n);
+
+function refresh(){
+ $('hOtraW').style.display=$('hSel').value==='otra'?'block':'none';
+ const r=analyze(), an=r.an;
+ $('thLbl').textContent=an?('θ = '+(an.th*180/Math.PI).toFixed(2)+'°  (sen θ = '+(an.h/an.L).toFixed(3)+')'):'';
+ $('hdrInfo').innerHTML=(calOK()?'✅ calibrado':'⚠️ sin calibrar')+'<br>'+pts.length+' puntos';
+ let h='';
+ if(!calOK()) h='<div class="big"><span>Estado</span><b style="font-size:15px">Calibra el video primero</b></div>';
+ else if(!r.fit) h='<div class="big"><span>Estado</span><b style="font-size:15px">Marca al menos 3 puntos ('+pts.length+')</b></div>';
+ else{
+  if(r.body==='dado') h+='<div class="big"><span>Coeficiente de fricción cinética μk</span><b>'+fx(r.mu,3)+'</b></div>';
+  else h+='<div class="big"><span>Aceleración medida vs teórica (5/7·g·senθ)</span><b>'+fx(r.fit.a,3)+' / '+fx(r.aTeo,3)+' m/s²</b></div>';
+  h+='<div><span>Aceleración a</span><b>'+fx(r.fit.a,3)+'</b> m/s²</div>';
+  h+='<div><span>Ajuste R²</span><b>'+fx(r.fit.r2,4)+'</b></div>';
+  h+='<div><span>v₀ (ajuste)</span><b>'+fx(r.fit.v0,3)+'</b> m/s</div>';
+  h+='<div><span>Tiempo total</span><b>'+fx(r.d[r.d.length-1].t,3)+'</b> s</div>';
+  if(r.body==='dado'){h+='<div><span>a sin fricción (g senθ)</span><b>'+fx(r.aIdeal,3)+'</b></div>';
+    h+='<div><span>Pérdida por fricción</span><b>'+fx(r.aIdeal-r.fit.a,3)+'</b> m/s²</div>';}
+  else {h+='<div><span>Error %</span><b>'+fx(r.err,1)+'%</b></div>';
+    h+='<div><span>μ aparente</span><b>'+fx(r.mu,3)+'</b></div>';}
+  if(r.fit.a<=0) h+='<div class="big" style="background:#fff7ed"><span>Aviso</span><b style="font-size:14px;color:#9a3412">a ≤ 0: revisa marcas/calibración o el cuerpo no se movió.</b></div>';
+  else if(r.mu<0&&r.body==='dado') h+='<div class="big" style="background:#fff7ed"><span>Aviso</span><b style="font-size:14px;color:#9a3412">μk negativo: a medida mayor que g·senθ. Revisa altura, FPS o calibración.</b></div>';
+ }
+ $('kpi').innerHTML=h;
+ $('formula').innerHTML=r.body==='dado'?'μk = tan θ − a / (g cos θ)':'Esfera maciza rodando sin deslizar: a = (5/7) g sen θ';
+ // tabla de puntos
+ let tb='<tr><th>#</th><th>cuadro</th><th>t (s)</th><th>s (m)</th><th>s ajuste</th><th></th></tr>';
+ r.d.forEach((p,i)=>{const sf=r.fit?r.fit.s0+r.fit.v0*p.t+r.fit.a/2*p.t*p.t:null;
+   tb+='<tr><td>'+(i+1)+'</td><td>'+p.f+'</td><td>'+p.t.toFixed(4)+'</td><td>'+p.s.toFixed(4)+'</td><td>'+fx(sf,4)+'</td><td><button class="x" data-del="'+i+'">×</button></td></tr>'});
+ if(!r.d.length) tb+='<tr><td colspan="6" style="text-align:center;color:#9ca3af">Sin datos</td></tr>';
+ $('ptTable').innerHTML=tb;
+ $('ptTable').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{pts.splice(+b.dataset.del,1);draw();refresh();});
+ if($('tDatos').classList.contains('on'))drawGraph();
+}
+
+/* ---------- gráfica ---------- */
+$('gS').onclick=()=>{graphMode='s';drawGraph()};$('gV').onclick=()=>{graphMode='v';drawGraph()};
+function drawGraph(){ const c=$('graph'),dpr=window.devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight; if(!w)return;
+ c.width=w*dpr;c.height=h*dpr;const g=c.getContext('2d');g.scale(dpr,dpr);g.clearRect(0,0,w,h);
+ $('gS').classList.toggle('on',graphMode==='s');$('gV').classList.toggle('on',graphMode==='v');
+ const r=analyze(); let P=[];
+ if(graphMode==='s') P=r.d.map(p=>({x:p.t,y:p.s}));
+ else for(let i=1;i<r.d.length;i++){const a=r.d[i-1],b=r.d[i];if(b.t>a.t)P.push({x:(a.t+b.t)/2,y:(b.s-a.s)/(b.t-a.t)})}
+ const m={l:46,r:10,t:10,b:30};
+ g.font='11px sans-serif';g.fillStyle='#6b7280';
+ if(P.length<2){g.fillText('Marca puntos para ver la gráfica',m.l,h/2);return}
+ let x1=Math.max(...P.map(p=>p.x)),y0=Math.min(0,...P.map(p=>p.y)),y1=Math.max(...P.map(p=>p.y));
+ if(r.fit&&graphMode==='v'){y1=Math.max(y1,r.fit.v0+r.fit.a*x1);y0=Math.min(y0,r.fit.v0)}
+ if(y1===y0)y1=y0+1; x1=x1||1; y1+= (y1-y0)*0.08;
+ const X=x=>m.l+x/x1*(w-m.l-m.r), Y=y=>h-m.b-(y-y0)/(y1-y0)*(h-m.t-m.b);
+ g.strokeStyle='#e5e7eb';g.lineWidth=1;
+ for(let i=0;i<=4;i++){const yy=y0+(y1-y0)*i/4;g.beginPath();g.moveTo(m.l,Y(yy));g.lineTo(w-m.r,Y(yy));g.stroke();g.fillText(yy.toFixed(2),4,Y(yy)+4);
+   const xx=x1*i/4;g.fillText(xx.toFixed(2),X(xx)-10,h-m.b+14);}
+ g.fillText('t (s)',w-40,h-4); g.fillText(graphMode==='s'?'s (m)':'v (m/s)',4,h-4);
+ if(r.fit){g.strokeStyle='#2563eb';g.lineWidth=2;g.beginPath();
+   for(let i=0;i<=60;i++){const t=x1*i/60,y=graphMode==='s'?r.fit.s0+r.fit.v0*t+r.fit.a/2*t*t:r.fit.v0+r.fit.a*t;i?g.lineTo(X(t),Y(y)):g.moveTo(X(t),Y(y))}g.stroke();}
+ g.fillStyle='#b3121f';P.forEach(p=>{g.beginPath();g.arc(X(p.x),Y(p.y),3.5,0,7);g.fill()});
+ if(r.fit){g.fillStyle='#2563eb';g.font='bold 12px sans-serif';g.fillText('a = '+r.fit.a.toFixed(3)+' m/s²   R² = '+r.fit.r2.toFixed(4),m.l+6,m.t+12)}
+}
+
+/* ---------- ensayos ---------- */
+$('bSave').onclick=()=>{ const r=analyze(); if(!r.fit||!r.an){say('Necesitas calibrar, marcar 3+ puntos y elegir una altura válida.');return}
+ const n=trials.filter(t=>t.body===r.body&&t.surf===$('surf').value&&Math.abs(t.h-r.an.h)<1e-6).length+1;
+ trials.push({id:Date.now(),body:r.body,surf:$('surf').value,h:r.an.h,L:r.an.L,th:r.an.th*180/Math.PI,a:r.fit.a,r2:r.fit.r2,mu:r.mu,aTeo:r.aTeo,err:r.err,n:r.d.length,rep:n,video:videoName,
+   pts:r.d.map(p=>[+p.t.toFixed(5),+p.s.toFixed(5)])});
+ store.set('trk_trials',trials);
+ say('Ensayo guardado: '+(r.body==='dado'?'Dado':'Canica')+' · '+$('surf').value+' · h='+r.an.h+' cm · repetición '+n+'\n\nAhora puedes borrar las marcas y analizar el siguiente video.');
+};
+function groups(){ const G={}; trials.forEach(t=>{const k=t.body+'|'+t.surf+'|'+t.h;(G[k]=G[k]||[]).push(t)}); return Object.values(G).sort((a,b)=>(a[0].body+a[0].surf).localeCompare(b[0].body+b[0].surf)||a[0].h-b[0].h);}
+const avg=a=>a.reduce((x,y)=>x+y,0)/a.length;
+const sd=a=>{if(a.length<2)return 0;const m=avg(a);return Math.sqrt(a.reduce((x,y)=>x+(y-m)**2,0)/(a.length-1))};
+function renderTrials(){
+ let s='<tr><th>Cuerpo</th><th>Sup.</th><th>θ (°)</th><th>n</th><th>a̅ (m/s²)</th><th>μk̅ ± σ</th><th>a teo</th></tr>';
+ const gs=groups(); gs.forEach(G=>{const t=G[0];const mus=G.map(x=>x.mu);
+   s+='<tr><td>'+(t.body==='dado'?'Dado':'Canica')+'</td><td>'+t.surf+'</td><td>'+t.th.toFixed(1)+'</td><td>'+G.length+'</td><td>'+avg(G.map(x=>x.a)).toFixed(3)+'</td><td>'+avg(mus).toFixed(3)+' ± '+sd(mus).toFixed(3)+'</td><td>'+t.aTeo.toFixed(3)+'</td></tr>'});
+ if(!gs.length)s+='<tr><td colspan="7" style="text-align:center;color:#9ca3af">Aún no guardas ensayos</td></tr>';
+ $('sumTable').innerHTML=s;
+ let e='<tr><th>Cuerpo</th><th>Sup.</th><th>h</th><th>#</th><th>a</th><th>μk</th><th>R²</th><th></th></tr>';
+ trials.forEach((t,i)=>e+='<tr><td>'+(t.body==='dado'?'Dado':'Canica')+'</td><td>'+t.surf+'</td><td>'+t.h+'</td><td>'+t.rep+'</td><td>'+t.a.toFixed(3)+'</td><td>'+t.mu.toFixed(3)+'</td><td>'+t.r2.toFixed(3)+'</td><td><button class="x" data-i="'+i+'">×</button></td></tr>');
+ $('ensTable').innerHTML=e;
+ $('ensTable').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>ask('¿Eliminar este ensayo?',()=>{trials.splice(+b.dataset.i,1);store.set('trk_trials',trials);renderTrials()}));
+}
+function csvTrials(){ const q=v=>String(v).replace('.',',');
+ let c='Cuerpo;Superficie;Altura h (cm);Largo L (cm);Angulo (°);Repeticion;Puntos;a medida (m/s2);R2;mu_k;a teorica (m/s2);Error %;Video\n';
+ trials.forEach(t=>c+=[t.body==='dado'?'Dado':'Canica',t.surf,q(t.h),q(t.L),q(t.th.toFixed(2)),t.rep,t.n,q(t.a.toFixed(4)),q(t.r2.toFixed(4)),q(t.mu.toFixed(4)),q(t.aTeo.toFixed(4)),q(t.err.toFixed(2)),t.video].join(';')+'\n');
+ c+='\nRESUMEN\nCuerpo;Superficie;Angulo (°);n;a promedio;mu_k promedio;desv. est. mu_k;a teorica\n';
+ groups().forEach(G=>{const t=G[0],mus=G.map(x=>x.mu);c+=[t.body==='dado'?'Dado':'Canica',t.surf,q(t.th.toFixed(2)),G.length,q(avg(G.map(x=>x.a)).toFixed(4)),q(avg(mus).toFixed(4)),q(sd(mus).toFixed(4)),q(t.aTeo.toFixed(4))].join(';')+'\n'});
+ return c;}
+function csvPts(){ const r=analyze(),q=v=>String(v).replace('.',',');
+ let c='cuadro;t (s);s (m)\n'; r.d.forEach(p=>c+=[p.f,q(p.t.toFixed(5)),q(p.s.toFixed(5))].join(';')+'\n');
+ if(r.fit)c+='\na (m/s2);'+q(r.fit.a.toFixed(4))+'\nR2;'+q(r.fit.r2.toFixed(4))+'\nmu_k;'+q(fx(r.mu,4))+'\n'; return c;}
+function exportFile(name,text){
+ if(window.AndroidBridge&&AndroidBridge.saveFile){AndroidBridge.saveFile(name,'﻿'+text);return}
+ try{ const f=new File(['﻿'+text],name,{type:'text/csv'});
+   if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:name}).catch(()=>{});return}}catch(e){}
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+text],{type:'text/csv'}));a.download=name;document.body.appendChild(a);a.click();a.remove();}
+$('bExpEns').onclick=()=>{if(!trials.length)return say('No hay ensayos guardados.');exportFile('ensayos_rampa.csv',csvTrials())};
+$('bExpPts').onclick=()=>{if(!pts.length)return say('No hay puntos.');exportFile('puntos_'+(videoName||'ensayo').replace(/\.\w+$/,'')+'.csv',csvPts())};
+$('bCopyEns').onclick=()=>{const t=csvTrials().replace(/;/g,'\t'); (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>say('Copiado. Pégalo en Excel.')).catch(()=>{ if(window.AndroidBridge&&AndroidBridge.copy){AndroidBridge.copy(t);say('Copiado. Pégalo en Excel.')} else say('No se pudo copiar en este navegador.')})};
+$('bDelAll').onclick=()=>{if(trials.length)ask('¿Borrar TODOS los ensayos guardados?',()=>{trials=[];store.set('trk_trials',trials);renderTrials()})};
+
+function say(t){ask(t,null)}
+function ask(t,cb){$('dlgT').textContent=t;$('dlg').style.display='flex';$('dlgNo').style.display=cb?'':'none';
+ $('dlgOk').onclick=()=>{$('dlg').style.display='none';if(cb)cb()};$('dlgNo').onclick=()=>{$('dlg').style.display='none'};}
+function msg(h){$('msg').innerHTML=h}
+refresh(); renderTrials();
+// para pruebas
+window.__trk={get pts(){return pts},get cal(){return calPts},analyze,quadFit,setCal:(a)=>{calPts=a;draw();refresh()},addPt:(p)=>{pts.push(p);refresh()}};
+})();
+</script>
+</body>
+</html>
